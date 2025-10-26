@@ -8,7 +8,7 @@ __version__ = "v1.0.0-dev-cookies"
 
 __key__ = "insert key here lol"
 __stdOptions__ = {
-    "show_donate": True,
+    "show_donate": False,
     "version": __version__,
     "LZ_reduction": {},
     "min_time_diff": 150,
@@ -16,11 +16,17 @@ __stdOptions__ = {
     "evac_template": "default",
     "evac_angst_seconds" : 10,
     "evac_pre_buffer_seconds": 30,
-    "evac_post_buffer_seconds": 10
+    "evac_post_buffer_seconds": 10,
+    "proxy_enabled": False,
+    "proxy_http": "",
+    "proxy_https": "",
+    "proxy_verify_ssl": False
 }
 
 try:
-    request_release = requests.get("https://api.github.com/repos/st4bel/DS_Timer/releases/latest")
+    # Import common to get proxy configuration
+    from dstimer import common as _common
+    request_release = requests.get("https://api.github.com/repos/st4bel/DS_Timer/releases/latest", proxies=_common.get_proxies(), verify=_common.get_verify_ssl())
     json_release = request_release.json()
     __needUpdate__ = Version(__version__) < Version(json_release["name"])
 except:    # if latest Version or current Version cant be parsed

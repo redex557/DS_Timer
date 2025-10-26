@@ -6,6 +6,7 @@ import os, ast, sys
 import json
 import dateutil.parser
 from datetime import datetime, timedelta
+import requests
 from dstimer import import_action
 from dstimer import import_template
 from dstimer import import_keks
@@ -370,6 +371,27 @@ def import_action_get():
 @app.route("/import", methods=["POST"])
 def import_action_post():
     try:
+        if request.form["type"] == "add_player":
+            # Manual player addition (proxy handles cookies)
+            world_input = request.form.get("world")
+            player_id = request.form.get("player_id")
+            player_name = request.form.get("player_name") if request.form.get("player_name") else None
+
+            if not world_input or not player_id:
+                flash("Welt und Spieler-ID sind erforderlich.")
+                return redirect(url_for("import_action_get"))
+
+            # Convert world to full domain if only world ID was provided
+            # e.g., "de183" -> "de183.die-staemme.de"
+            if "." not in world_input:
+                domain = world_input + ".die-staemme.de"
+            else:
+                domain = world_input
+
+            player = import_keks.add_player_manual(domain, int(player_id), player_name)
+            flash("Spieler {} ({}) auf {} erfolgreich hinzugefügt!".format(player.name, player.player_id, player.domain), "success")
+            return redirect("/dashboard", code=302)
+
         text = request.form["text"]
         if request.form["type"] == "action":
             import_action.import_from_text(text=text, rand_mill=request.form.get("rand_mill"))
@@ -387,6 +409,8 @@ def import_action_post():
         line_number = exception_traceback.tb_lineno
         flash("{}: {} in {}:{}".format(type(e).__name__, e, filename, line_number))
         traceback.print_tb(exception_traceback)
+        if request.form["type"] == "add_player":
+            return redirect(url_for("import_action_get"))
         return redirect(url_for("import_action_get", text=text))
 
 
@@ -510,16 +534,15 @@ def show(domain, type, id):
 
 @app.route("/new_attack", methods=["GET"])
 def new_atts_get():
-    cookies_path = os.path.join(common.get_root_folder(), "cookies")
+    # Get players from database instead of cookie files (proxy handles auth now)
+    db_players = Player.query.all()
     players = []
-    for folder in os.listdir(cookies_path):
-        for file in os.listdir(os.path.join(cookies_path, folder)):
-            s_file = file.split("_", 1)
-            players.append({
-                "domain": folder,
-                "id": s_file[0],
-                "name": common.filename_unescape(s_file[1])
-            })
+    for player in db_players:
+        players.append({
+            "domain": player.domain,
+            "id": str(player.player_id),
+            "name": player.name
+        })
     return render_template("new_attack.html", templates=get_templates(), unitnames=get_unitnames(),
                            players=players, N_O_P=len(players), buildings=get_buildingnames())
 
@@ -635,16 +658,15 @@ def edit_action_get(id):
                 action["domain"], world_data.get_village_owner(action["domain"],
                                                                action["target_id"]))
             break
-    keks_path = os.path.join(common.get_root_folder(), "keks")
+    # Get players from database instead of keks files (proxy handles auth now)
+    db_players = Player.query.all()
     players = []
-    for folder in os.listdir(keks_path):
-        for file in os.listdir(os.path.join(keks_path, folder)):
-            s_file = file.split("_", 1)
-            players.append({
-                "domain": folder,
-                "id": s_file[0],
-                "name": common.filename_unescape(s_file[1])
-            })
+    for player in db_players:
+        players.append({
+            "domain": player.domain,
+            "id": str(player.player_id),
+            "name": player.name
+        })
     return render_template("edit_action.html", players=players, action=action,
                            unitnames=get_unitnames(), templates=get_templates(),
                            buildings=get_buildingnames())
@@ -743,6 +765,11 @@ def options_post():
         options["evac_template"] = request.form.get("evac_template")
     elif request.form["type"] == "user-agent-submit":
         options["user-agent"] = request.form.get("user-agent")
+    elif request.form["type"] == "proxy_settings":
+        options["proxy_enabled"] = "proxy_enabled" in request.form
+        options["proxy_http"] = request.form.get("proxy_http", "")
+        options["proxy_https"] = request.form.get("proxy_https", "")
+        options["proxy_verify_ssl"] = "proxy_verify_ssl" in request.form
     common.write_options(options)
     app.jinja_env.globals.update(options=options)
     return redirect("/options")
@@ -885,6 +912,37 @@ def dashboard_get():
 def dashboard_post():
     if request.form.get("type") == "restart":
         restart.restart_program()
+    elif request.form.get("type") == "refresh_username":
+        player_id = request.form.get("player_id_refresh")
+        if player_id:
+            player = Player.query.filter_by(id=int(player_id)).first()
+            if player:
+                # Fetch fresh username from game
+                try:
+                    headers = {"user-agent": common.USER_AGENT}
+                    logger.info(player.domain, common.get_proxies())
+                    response = requests.get("https://" + player.domain + "/game.php",
+                                          headers=headers, proxies=common.get_proxies(),
+                                          verify=common.get_verify_ssl())
+
+                    for line in response.content.decode("utf-8").splitlines():
+                        #logger.info(line)
+                        if line.strip().startswith("TribalWars.updateGameData("):
+                            game_data = json.loads(line[line.index("(") + 1:line.rindex(")")])
+                            fetched_id = game_data["player"]["id"]
+                            fetched_name = game_data["player"]["name"]
+
+                            if str(fetched_id) == str(player.player_id):
+                                player.name = fetched_name
+                                db.session.add(player)
+                                db.session.commit()
+                                flash("Spielername erfolgreich aktualisiert: {}".format(fetched_name), "success")
+                                break
+                    else:
+                        flash("Spielername konnte nicht vom Spiel abgerufen werden.", "warning")
+                except Exception as e:
+                    flash("Fehler beim Aktualisieren des Spielernamens: {}".format(str(e)), "danger")
+    return redirect("/dashboard")
 
 @app.route("/add_inc/<domain>/<player_id>", methods=["GET"])
 def add_inc(domain, player_id):

@@ -51,7 +51,7 @@ def runtime(speed, distance, domain):
 def get_unit_info(domain):
     headers = {"user-agent": common.USER_AGENT}
     response = requests.get("https://" + domain + "/interface.php?func=get_unit_info",
-                            headers=headers)
+                            headers=headers, proxies=common.get_proxies(), verify=common.get_verify_ssl())
     tree = ET.fromstring(response.content)
     units = dict()
     for unit in tree:

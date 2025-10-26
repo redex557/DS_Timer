@@ -16,11 +16,11 @@ def strip_group_name(text):
 def load_groups(domain, player_id):
     player = Player.query.filter_by(player_id=player_id, domain=domain).first()
     with requests.Session() as session:
-        session.cookies.set("sid", player.sid)
+        # Proxy server handles all cookies
         session.headers.update({"user-agent": common.USER_AGENT})
         params = dict(screen = "overview_villages")
         headers = dict(referer = "https://" + domain + "/game.php")
-        response = session.get("https://" + domain + "/game.php", params=params, headers = headers)
+        response = session.get("https://" + domain + "/game.php", params=params, headers = headers, proxies=common.get_proxies(), verify=common.get_verify_ssl())
         check_reponse(response)
 
         soup = BeautifulSoup(response.content, "html.parser")
@@ -63,11 +63,11 @@ def refresh_groups(domain, player_id):
 def load_villages_of_group(domain, player_id, group_id):
     player = Player.query.filter_by(player_id=player_id, domain=domain).first()
     with requests.Session() as session:
-        session.cookies.set("sid", player.sid)
+        # Proxy server handles all cookies
         session.headers.update({"user-agent": common.USER_AGENT})
         params = dict(screen = "overview_villages", group = group_id)
         headers = dict(referer = "https://" + domain + "/game.php")
-        response = session.get("https://" + domain + "/game.php", params=params, headers = headers)
+        response = session.get("https://" + domain + "/game.php", params=params, headers = headers, proxies=common.get_proxies(), verify=common.get_verify_ssl())
         check_reponse(response)
 
         soup = BeautifulSoup(response.content, "html.parser")
@@ -88,11 +88,11 @@ def load_villages_of_group(domain, player_id, group_id):
         if current_mode not in allowed_modes:
             # neu laden in combined mode
             params["mode"] = "combined"
-            response = session.get("https://" + domain + "/game.php", params=params, headers = headers)
+            response = session.get("https://" + domain + "/game.php", params=params, headers = headers, proxies=common.get_proxies(), verify=common.get_verify_ssl())
             soup = BeautifulSoup(response.content, "html.parser")
             # reset overview_menu if necessary.
             params["mode"] = current_mode
-            session.get("https://" + domain + "/game.php", params=params, headers = headers)
+            session.get("https://" + domain + "/game.php", params=params, headers = headers, proxies=common.get_proxies(), verify=common.get_verify_ssl())
       
         
         # read villages in group

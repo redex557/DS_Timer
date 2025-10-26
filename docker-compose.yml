@@ -1,0 +1,18 @@
+version: '3.8'
+
+services:
+  dstimer:
+    build: .
+    container_name: dstimer
+    ports:
+      - "5000:5000"
+    volumes:
+      # Persist data directory
+      - dstimer-data:/root/.dstimer
+    environment:
+      - TZ=Europe/Berlin
+    restart: unless-stopped
+
+volumes:
+  dstimer-data:
+    driver: local

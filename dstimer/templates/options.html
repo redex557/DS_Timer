@@ -109,6 +109,35 @@
   <input type="text" name="min_time_diff" value="{{ options['min_time_diff'] }}"><br>
   <button type="submit" name="type" value="min_time_diff">Übernehmen</button>
   <br>
+  <h3>Proxy Server Konfiguration</h3>
+  <div class="">
+    Hier können Sie einen Proxy-Server konfigurieren, über den alle HTTP/HTTPS-Anfragen geleitet werden.
+    Dies ist nützlich für Netzwerke mit Firewall-Einschränkungen oder zur Anonymisierung.
+  </div><br>
+  <table>
+    <tr>
+      <td>Proxy aktivieren:</td>
+      <td><input type="checkbox" name="proxy_enabled" {% if options.get('proxy_enabled') %}checked{% endif %}></td>
+    </tr>
+    <tr>
+      <td>HTTP Proxy (z.B. http://proxy.example.com:8080):</td>
+      <td><input type="text" name="proxy_http" value="{{ options.get('proxy_http', '') }}" style="width: 300px"></td>
+    </tr>
+    <tr>
+      <td>HTTPS Proxy (z.B. http://proxy.example.com:8080):</td>
+      <td><input type="text" name="proxy_https" value="{{ options.get('proxy_https', '') }}" style="width: 300px"></td>
+    </tr>
+    <tr>
+      <td>SSL-Zertifikate verifizieren:</td>
+      <td><input type="checkbox" name="proxy_verify_ssl" {% if options.get('proxy_verify_ssl') %}checked{% endif %}></td>
+    </tr>
+  </table>
+  <small class="text-muted">
+    Hinweis: Wenn Sie einen Proxy verwenden und SSL-Zertifikatfehler auftreten, deaktivieren Sie die SSL-Verifizierung.<br>
+    Format: http://username:password@proxy.server.com:port (mit Authentifizierung) oder http://proxy.server.com:port
+  </small><br><br>
+  <button type="submit" name="type" value="proxy_settings" class="btn btn-default">Proxy-Einstellungen speichern</button><br>
+  <br>
   <h3>Spendenbutton anzeigen/ausblenden</h3>
   <div class="">
     Ich betreibe die Weiterentwicklung des DS-Timers in meiner Freizeit. Gebt mir gerne einen Kaffee oder zwei aus, wenn

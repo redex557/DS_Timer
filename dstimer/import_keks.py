@@ -24,10 +24,10 @@ def parse_keks(str):
 
 
 def player_id_from_keks(keks):
-    cookies = dict(sid=keks["sid"])
     headers = {"user-agent": common.USER_AGENT}
-    response = requests.get("https://" + keks["domain"] + "/game.php", cookies=cookies,
-                            headers=headers)    #, verify=False)
+    # Proxy server handles all cookies
+    response = requests.get("https://" + keks["domain"] + "/game.php",
+                            headers=headers, proxies=common.get_proxies(), verify=common.get_verify_ssl())    #, verify=False)
     for line in response.content.decode("utf-8").splitlines():
         if line.strip().startswith("TribalWars.updateGameData("):
             game_data = json.loads(line[line.index("(") + 1:line.rindex(")")])
@@ -102,8 +102,9 @@ def check_sids():
         except:
             issues.append(dict(domain=domain, player=player, issue="notfound"))
             continue
-        response = requests.get("https://" + domain + "/game.php", cookies=dict(sid=sid),
-                                headers={"user-agent": common.USER_AGENT})
+        # Proxy server handles all cookies
+        response = requests.get("https://" + domain + "/game.php",
+                                headers={"user-agent": common.USER_AGENT}, proxies=common.get_proxies(), verify=common.get_verify_ssl())
         if response.url.endswith("/sid_wrong.php"):
             issues.append(dict(domain=domain, player=player, issue="invalid"))
             continue
@@ -118,3 +119,88 @@ def check_and_save_sids():
     #    logger.info()
     with open(os.path.join(common.get_root_folder(), "status.txt"), "w") as fd:
         json.dump(issues, fd)
+
+
+def add_player_manual(domain, player_id, player_name=None):
+    """Add a player manually without requiring session cookie import.
+
+    Since the proxy server handles all cookies, we can add a player with just
+    their domain and player_id. The player name will be fetched from the game
+    if not provided.
+
+    Args:
+        domain: The game world domain (e.g., 'de183.die-staemme.de')
+        player_id: The player's ID number
+        player_name: Optional player name. If not provided, will be fetched from game.
+
+    Returns:
+        Player object that was created or updated
+
+    Raises:
+        ValueError: If the player data cannot be validated
+    """
+    # Check if player already exists
+    player = Player.query.filter_by(player_id=player_id, domain=domain).first()
+
+#    if player:
+#        logger.info(f"Player {player_id} on {domain} already exists. Updating...")
+        # Player already exists, just return it
+#        return player
+#
+    # If player name not provided, try to fetch it from the game
+    if not player_name or player_name:
+        headers = {"user-agent": common.USER_AGENT}
+        try:
+            # Proxy server handles all cookies
+            response = requests.get("https://" + domain + "/game.php",
+                                  headers=headers, proxies=common.get_proxies(),
+                                  verify=common.get_verify_ssl())
+
+            # Try to extract player info from the response
+            for line in response.content.decode("utf-8").splitlines():
+                logger.debug(line)
+                if line.strip().startswith("TribalWars.updateGameData("):
+                    game_data = json.loads(line[line.index("(") + 1:line.rindex(")")])
+                    fetched_id = game_data["player"]["id"]
+                    fetched_name = game_data["player"]["name"]
+
+                    # Verify the fetched ID matches what we expect
+                    if str(fetched_id) == str(player_id):
+                        player_name = fetched_name
+                        break
+        except Exception as e:
+            logger.warning(f"Could not fetch player name from game: {e}")
+
+        # If we still don't have a name, use a placeholder
+        if not player_name:
+            player_name = f"Player_{player_id}"
+            logger.warning(f"Using placeholder name for player {player_id}")
+
+    # Create new player (proxy handles authentication, so no sid needed)
+    player = Player(
+        name=player_name,
+        player_id=player_id,
+        sid=None,  # Proxy handles cookies
+        sid_datetime=datetime.now(),
+        domain=domain
+    )
+
+    # Create default "Alle" (All) group
+    all_group = Group(
+        name="Alle",
+        group_id=0,
+        is_used=True,
+        priority=1,
+        player=player
+    )
+
+    db.session.add(all_group)
+    db.session.add(player)
+    db.session.commit()
+
+    # Refresh world data
+    world_data.refresh_world_data()
+
+    logger.info(f"Successfully added player {player_name} ({player_id}) on {domain}")
+
+    return player

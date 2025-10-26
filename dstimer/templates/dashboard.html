@@ -26,6 +26,12 @@
     <tr>
         <td>
             {{ player.name }} ({{ player.domain.split(".")[0] }})
+            <form action="" method="post" style="display: inline;">
+                <input type="hidden" name="player_id_refresh" value="{{ player.id }}">
+                <button type="submit" name="type" value="refresh_username" class="btn btn-xs btn-default" title="Spielername neu laden">
+                    &#x21bb;
+                </button>
+            </form>
         </td>
         <td>
             {% if player.is_active() %}

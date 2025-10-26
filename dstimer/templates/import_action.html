@@ -12,6 +12,7 @@
 {% endif %}
 {% endwith %}
 
+<h3>Angriff oder Cookie importieren</h3>
 <form action="" method="post">
     <div class="form-group">
         <label for="text">Angriff oder Cookie einfügen:</label>
@@ -22,4 +23,28 @@
     <input type="checkbox" name="rand_mill"><label for="rand_mili"> Zufällige Millisekunden einsetzen</label><br>
 	<button type="submit" name="type" value="cookies" class="btn btn-default">Cookies importieren</button>
 </form>
+
+<hr>
+
+<h3>Spieler manuell hinzufügen</h3>
+<div class="alert alert-info">
+    <strong>Hinweis:</strong> Da der Proxy-Server alle Cookies verwaltet, können Sie einen Spieler auch manuell mit Welt/Domain und Spieler-ID hinzufügen. Der Spielername wird automatisch vom Spiel abgerufen.
+</div>
+<form action="" method="post">
+    <div class="form-group">
+        <label for="world">Welt (z.B. de183 oder de183.die-staemme.de):</label>
+        <input type="text" id="world" name="world" class="form-control" placeholder="de183" required>
+        <small class="form-text text-muted">Nur die Welt-ID (z.B. "de183") oder die vollständige Domain (z.B. "de183.die-staemme.de")</small>
+    </div>
+    <div class="form-group">
+        <label for="player_id">Spieler-ID:</label>
+        <input type="number" id="player_id" name="player_id" class="form-control" placeholder="123456" required>
+    </div>
+    <div class="form-group">
+        <label for="player_name">Spielername (optional, wird automatisch abgerufen wenn leer):</label>
+        <input type="text" id="player_name" name="player_name" class="form-control" placeholder="">
+    </div>
+    <button type="submit" name="type" value="add_player" class="btn btn-primary">Spieler hinzufügen</button>
+</form>
+
 {% endblock %}

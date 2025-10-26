@@ -43,7 +43,7 @@ def get_place_screen(session, domain, village_id, vacation):
         headers = dict(referer="https://" + domain + "/game.php?t=" + str(vacation))
     else:
         headers = dict(referer="https://" + domain + "/game.php")
-    response = session.get("https://" + domain + "/game.php", params=params, headers=headers)
+    response = session.get("https://" + domain + "/game.php", params=params, headers=headers, proxies=common.get_proxies(), verify=common.get_verify_ssl())
     check_reponse(response)
     soup = BeautifulSoup(response.content, 'html.parser')
     form = soup.find(id="command-data-form")
@@ -52,9 +52,15 @@ def get_place_screen(session, domain, village_id, vacation):
     for input in form.findAll("input", {"id": re.compile('unit_input_*')}):
         units[input["name"]] = int(input["data-all-count"])
 
+    # Collect ALL input fields including hidden ones
     for input in form.findAll("input"):
-        data[input["name"]] = input["value"]
+        if "name" in input.attrs and "value" in input.attrs:
+            data[input["name"]] = input["value"]
+        elif "name" in input.attrs and "type" in input.attrs and input["type"] == "hidden":
+            # Include hidden fields even if they don't have a value attribute
+            data[input["name"]] = input.get("value", "")
 
+    logger.debug("Collected form data from place screen: " + json.dumps(data))
     return (units, data, response.url)
 
 
@@ -72,12 +78,11 @@ def get_confirm_screen(session, domain, form, units, target_x, target_y, type, v
     payload["y"] = str(target_y)
     for unit in units:
         payload[unit] = units[unit]
-
+    logger.info(f"confirm:  {payload}")
     headers = dict(referer=referer)
     response = session.post("https://" + domain + "/game.php", params=params, data=payload,
-                            headers=headers)
+                            headers=headers, proxies=common.get_proxies(), verify=common.get_verify_ssl())
     check_reponse(response)
-
     soup = BeautifulSoup(response.content, 'html.parser')
     error = parse_after_send_error(soup)
     if error is not None:
@@ -94,12 +99,17 @@ def get_confirm_screen(session, domain, form, units, target_x, target_y, type, v
         building = form.find("option", selected=True)["value"]
     except:
         building = None
+    data["cb"] = "troop_confirm_submit"
+    tmp = action.split("&h=")
+    action = tmp[0]
+    data["h"] = tmp[1]
+    logger.info(f"confirm after action: {action} url: {response.url} data: {data}")
     return (building, action, data, response.url)
 
 
 def just_do_it(session, domain, action, data, referer):
     headers = dict(referer=referer)
-    response = session.post("https://" + domain + action, data=data, headers=headers)
+    response = session.post("https://" + domain + action, data=data, headers=headers, proxies=common.get_proxies(), verify=common.get_verify_ssl())
     check_reponse(response)
     soup = BeautifulSoup(response.content, 'html.parser')
     error = parse_after_send_error(soup)
@@ -110,7 +120,7 @@ def get_cancel_link(session, domain, village_id, attack_id):
     attack_name = "dst_cancel_" + str(attack_id)
     params = dict(village=village_id, screen="place")
     headers = dict(referer="https://" + domain + "/game.php")
-    response = session.get("https://" + domain + "/game.php", params=params, headers=headers)
+    response = session.get("https://" + domain + "/game.php", params=params, headers=headers, proxies=common.get_proxies(), verify=common.get_verify_ssl())
     check_reponse(response)
     soup = BeautifulSoup(response.content, 'html.parser')
     outgoings = soup.select("div#commands_outgoings")[0]
@@ -129,7 +139,7 @@ def cancel_attack(session, domain, village_id, referer, params):
     logger.info("Canceling...")
     headers = dict(referer = referer)
     params["action"] = "cancel"
-    response = session.get("https://" + domain + "/game.php", params=params, headers=headers)
+    response = session.get("https://" + domain + "/game.php", params=params, headers=headers, proxies=common.get_proxies(), verify=common.get_verify_ssl())
     check_reponse(response)
     soup = BeautifulSoup(response.content, 'html.parser')
     error = parse_after_send_error(soup)
@@ -198,24 +208,12 @@ class SendActionThread(threading.Thread):
         try:
             pending_path = os.path.join(common.get_root_folder(), "pending")
             failed_path = os.path.join(common.get_root_folder(), "failed")
-            #keks_path = os.path.join(common.get_root_folder(), "keks", self.action["domain"])
-            cookie_path = os.path.join(common.get_root_folder(), "cookies", self.action["domain"])
-            if self.action["sitter"] == "0":
-                cookie_file = os.path.join(
-                    cookie_path,
-                    self.action["player_id"] + "_" + common.filename_escape(self.action["player"]))
-            else:
-                for filename in os.listdir(cookie_path):
-                    if self.action["sitter"] in filename:
-                        cookie_file = os.path.join(cookie_path, filename)
-            cookiejar = import_cookies.load_cookies(cookie_file)
             domain = self.action["domain"]
             # Adding train units
             self.get_train_units()
 
             with requests.Session() as session:
-                #session.cookies.set("sid", sid)
-                session.cookies = cookiejar
+                # Proxy server handles all cookies
                 session.headers.update({"user-agent": common.USER_AGENT})
                 real_departure = dateutil.parser.parse(
                     self.action["departure_time"]) - self.offset - self.ping
@@ -316,16 +314,11 @@ class SendActionThread_DB(threading.Thread):
     
     def run(self):
         try:
-            cookie_path = os.path.join(common.get_root_folder(), "cookies", self.action["domain"])
-            cookie_file = os.path.join(
-                cookie_path,
-                str(self.action["player_id"]) + "_" + common.filename_escape(self.action["player"]))
-            cookiejar = import_cookies.load_cookies(cookie_file)
             domain = self.action["domain"]
             real_departure = self.action["departure_time"] - self.offset - self.ping
 
             with requests.Session() as session:
-                session.cookies = cookiejar
+                # Proxy server handles all cookies
                 session.headers.update({"user-agent": common.USER_AGENT})
 
                 while real_departure - datetime.datetime.now() > datetime.timedelta(seconds=5):
@@ -416,7 +409,7 @@ class CancelActionThread(threading.Thread):
             attack = Attacks.query.filter_by(id = self.id).first()
             real_cancel_time = self.action["cancel_time"] - self.offset - self.ping
             with requests.Session() as session:
-                session.cookies.set("sid", attack.player.sid)
+                # Proxy server handles all cookies
                 session.headers.update({"user-agent": common.USER_AGENT})
 
                 while real_cancel_time - datetime.datetime.now() > datetime.timedelta(seconds=5):

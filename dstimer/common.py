@@ -74,7 +74,7 @@ def create_folder_structure():
     root = get_root_folder()
     os.makedirs(root, exist_ok=True)
     folders = [
-        "schedule", "expired", "cache", "keks", "logs", "pending", "failed", "templates", "trash",
+        "schedule", "expired", "cache", "keks", "cookies", "logs", "pending", "failed", "templates", "trash",
         "world_data", "temp_action"
     ]
     for folder in folders:
@@ -104,10 +104,7 @@ def read_options():
             write_options()
         with open(file) as fd:
             options = json.load(fd)
-        if Version(__version__) > Version(options["version"]):
-            logger.info("found an update install it!")
-            write_options()
-            return __stdOptions__
+        # Version check removed for testing - options will always be read as-is
         return options
     except:
         return __stdOptions__
@@ -138,7 +135,7 @@ def create_stats(player_id, domain):
 
 
 def send_stats(stats):
-    response = requests.get(url=stat_URL, params=stats)
+    response = requests.get(url=stat_URL, params=stats, proxies=get_proxies(), verify=get_verify_ssl())
     return response
 
 def parse_timestring(date_string):
@@ -189,6 +186,50 @@ def get_useragent():
     if "user-agent" in options:
         return options["user-agent"]
     return "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/93.0.4577.83 Safari/537.36"
-	
-	
+
+
+def get_proxies():
+    """Get proxy configuration from options.
+
+    Returns:
+        dict: Proxy configuration dict for requests library, or None if proxies are disabled.
+              Format: {'http': 'http://proxy:port', 'https': 'http://proxy:port'}
+    """
+    options = read_options()
+
+    # Check if proxy is enabled
+    if not options.get("proxy_enabled", False):
+        return None
+
+    proxies = {}
+
+    # Add HTTP proxy if configured
+    if options.get("proxy_http"):
+        proxies["http"] = options["proxy_http"]
+
+    # Add HTTPS proxy if configured
+    if options.get("proxy_https"):
+        proxies["https"] = options["proxy_https"]
+
+    # Return None if no proxies were configured
+    return proxies if proxies else None
+
+
+def get_verify_ssl():
+    """Get SSL verification setting from options.
+
+    Returns:
+        bool: True if SSL certificates should be verified, False otherwise.
+              When using a proxy, this is typically set to False to ignore certificate errors.
+    """
+    options = read_options()
+
+    # If proxy is enabled and verify_ssl is False, don't verify
+    if options.get("proxy_enabled", False):
+        return options.get("proxy_verify_ssl", False)
+
+    # If no proxy, always verify SSL certificates
+    return True
+
+
 USER_AGENT = get_useragent()

@@ -52,8 +52,9 @@ def parse_domain(text):
 
 def player_id_from_cookies(cookies, domain):
     headers = {"user-agent": common.USER_AGENT}
-    response = requests.get("https://" + domain + "/game.php", cookies=cookies,
-                            headers=headers)    #, verify=False)
+    # Proxy server handles all cookies
+    response = requests.get("https://" + domain + "/game.php",
+                            headers=headers, proxies=common.get_proxies(), verify=common.get_verify_ssl())    #, verify=False)
     for line in response.content.decode("utf-8").splitlines():
         if line.strip().startswith("TribalWars.updateGameData("):
             game_data = json.loads(line[line.index("(") + 1:line.rindex(")")])
@@ -89,8 +90,9 @@ def check_sids():
         except:
             issues.append(dict(domain=domain, player=player, issue="notfound"))
             continue
-        response = requests.get("https://" + domain + "/game.php", cookies=cookiejar,
-                                headers={"user-agent": common.USER_AGENT})
+        # Proxy server handles all cookies
+        response = requests.get("https://" + domain + "/game.php",
+                                headers={"user-agent": common.USER_AGENT}, proxies=common.get_proxies(), verify=common.get_verify_ssl())
         if response.url.endswith("/sid_wrong.php"):
             issues.append(dict(domain=domain, player=player, issue="invalid"))
             continue

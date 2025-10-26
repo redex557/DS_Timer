@@ -20,22 +20,22 @@ def check_reponse(response):
 def load_incomings(domain, player_id):
     player = Player.query.filter_by(domain=domain, player_id=player_id).first()
     with requests.Session() as session:
-        session.cookies.set("sid", player.sid)
+        # Proxy server handles all cookies
         session.headers.update({"user-agent": common.USER_AGENT})
 
         params = dict(screen = "overview_villages", mode = "incomings", subtype = "attacks")
         headers = dict(referer = "https://" + domain + "/game.php")
 
-        response1 = session.get("https://" + domain + "/game.php", params=params, headers = headers)
+        response1 = session.get("https://" + domain + "/game.php", params=params, headers = headers, proxies=common.get_proxies(), verify=common.get_verify_ssl())
         check_reponse(response1)
 
         soup1 = BeautifulSoup(response1.content, "html.parser")
-                
+
         # getting current group id, load incomings under group "0" (alle), then again load the page under current group to not reset the group selected ingame
         current_group_id = soup1.select("strong.group-menu-item")[0]["data-group-id"]
 
         params = dict(screen = "overview_villages", mode = "incomings", subtype = "attacks", group = "0")
-        response = session.get("https://" + domain + "/game.php", params=params, headers = headers)
+        response = session.get("https://" + domain + "/game.php", params=params, headers = headers, proxies=common.get_proxies(), verify=common.get_verify_ssl())
         check_reponse(response)
 
         soup = BeautifulSoup(response.content, "html.parser")
@@ -80,7 +80,7 @@ def load_incomings(domain, player_id):
         
         # reset current group
         params = dict(screen = "overview_villages", mode = "incomings", subtype = "attacks", group = current_group_id)
-        response = session.get("https://" + domain + "/game.php", params=params, headers = headers)
+        response = session.get("https://" + domain + "/game.php", params=params, headers = headers, proxies=common.get_proxies(), verify=common.get_verify_ssl())
 
         return incomings
     return dict()

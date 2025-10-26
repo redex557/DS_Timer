@@ -228,8 +228,8 @@ class Player(db.Model):
     name = db.Column(db.String(64))
     player_id = db.Column(db.Integer)
     domain = db.Column(db.String(64))
-    sid = db.Column(db.String(255))
-    sid_datetime = db.Column(db.DateTime)
+    sid = db.Column(db.String(255), nullable=True)  # Optional when proxy manages cookies
+    sid_datetime = db.Column(db.DateTime, nullable=True)  # Optional when proxy manages cookies
     date_group_refresh = db.Column(db.DateTime, default=datetime.now() - player_refreshtime)
     date_village_refresh = db.Column(db.DateTime, default=datetime.now() - player_refreshtime)
     evac_activated = db.Column(db.Boolean, default=False)
@@ -244,8 +244,9 @@ class Player(db.Model):
         return "<Player {} ({}) on Server {} is {}>".format(self.name, self.player_id, self.domain, "active" if self.is_active() else "inactive")
 
     def is_active(self): # TODO Botschutz -> BeautifulSoup parse for div#botschutz (?)
-        response = requests.get("https://" + self.domain + "/game.php", cookies=dict(sid=self.sid),
-                                headers={"user-agent": common.USER_AGENT})
+        # Proxy server handles all cookies
+        response = requests.get("https://" + self.domain + "/game.php",
+                                headers={"user-agent": common.USER_AGENT}, proxies=common.get_proxies(), verify=common.get_verify_ssl())
         return response.url.endswith("/game.php")
     
     def get_village_ids(self):

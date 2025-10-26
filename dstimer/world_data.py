@@ -15,7 +15,7 @@ def get_server_files(domain):
     look_at = ["village", "player"]
     for name in look_at:
         url = "https://" + domain + "/map/" + name + ".txt"
-        file = requests.get(url)
+        file = requests.get(url, proxies=common.get_proxies(), verify=common.get_verify_ssl())
         filename = os.path.join(directory, name + ".txt")
         open(filename, "wb").write(file.content)
 
@@ -24,17 +24,26 @@ def get_world_config(domain):
     directory = os.path.join(common.get_root_folder(), "world_data", domain)
     os.makedirs(directory, exist_ok=True)
     url = "https://" + domain + "/interface.php?func=get_config"
-    file = requests.get(url)
+    file = requests.get(url, proxies=common.get_proxies(), verify=common.get_verify_ssl())
     filename = os.path.join(directory, "world_config.txt")
     open(filename, "wb").write(file.content)
 
 
 def refresh_world_data():
-    cookie_path = os.path.join(common.get_root_folder(), "cookies")
-    for domain in os.listdir(cookie_path):
+    # Import here to avoid circular dependency
+    from dstimer.models import Player
+
+    # Get unique domains from the database
+    players = Player.query.all()
+    domains = set(player.domain for player in players)
+
+    for domain in domains:
         print(domain)
-        get_server_files(domain)
-        get_world_config(domain)
+        try:
+            get_server_files(domain)
+            get_world_config(domain)
+        except Exception as e:
+            logger.warning(f"Failed to refresh world data for {domain}: {e}")
 
 
 def get_unit_speed(domain):
