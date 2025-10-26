@@ -109,7 +109,7 @@ class Attacks(db.Model):
     cancel_time = db.Column(db.DateTime)
     type = db.Column(db.String(64))
     force = db.Column(db.Boolean)
-    #domain = db.Column(db.String(64))
+    domain = db.Column(db.String(64))
     sitter = db.Column(db.Integer)
     vacation = db.Column(db.Integer)
     #player_id = db.Column(db.Integer)

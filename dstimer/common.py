@@ -11,8 +11,6 @@ import logging
 from version_parser import Version
 from datetime import timedelta
 
-USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/83.0.4103.116 Safari/537.36"
-
 escape_table = {
     "?": "&63#",
     ":": "&58#",
@@ -63,7 +61,8 @@ def get_root_folder():
 
 
 def get_username(domain):
-    directory = os.path.join(common.get_root_folder(), "keks", domain)
+	# directory = os.path.join(common.get_root_folder(), "keks", domain)
+    directory = os.path.join(common.get_root_folder(), "cookies", domain)
 
 
 def create_folder_structure():
@@ -184,3 +183,12 @@ def get_grouping_timedelta():
     # returns the time which is needed to send another evacuation attack after an one is already rolled out
     options = read_options()
     return timedelta(seconds=int(options["evac_pre_buffer_seconds"]) + int(options["evac_pre_buffer_seconds"]) + int(options["evac_angst_seconds"]))
+
+def get_useragent():
+    options = read_options()
+    if "user-agent" in options:
+        return options["user-agent"]
+    return "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/93.0.4577.83 Safari/537.36"
+	
+	
+USER_AGENT = get_useragent()

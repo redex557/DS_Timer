@@ -2,13 +2,14 @@ from flask import Flask, render_template, request, redirect, flash, url_for, sen
 from flask.json import jsonify
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import desc
-import os, ast
+import os, ast, sys
 import json
 import dateutil.parser
 from datetime import datetime, timedelta
 from dstimer import import_action
 from dstimer import import_template
 from dstimer import import_keks
+from dstimer import import_cookies
 from dstimer import __version__, __needUpdate__
 from dstimer import delete_action
 from dstimer import world_data
@@ -20,6 +21,8 @@ from operator import itemgetter, attrgetter
 import logging
 from dstimer.models import *
 from dstimer import app, db, restart
+import traceback
+
 logger = logging.getLogger("dstimer")
 
 
@@ -374,9 +377,16 @@ def import_action_post():
             import_keks.import_from_text(text)
             check_and_save_sids()
             world_data.refresh_world_data()
+        elif request.form["type"] == "cookies":
+            import_cookies.import_from_text(text)
+            import_cookies.check_and_save_sids()
         return redirect("/dashboard", code=302)
     except Exception as e:
-        flash("{}: {}".format(type(e).__name__, e))
+        exception_type, exception_object, exception_traceback = sys.exc_info()
+        filename = exception_traceback.tb_frame.f_code.co_filename
+        line_number = exception_traceback.tb_lineno
+        flash("{}: {} in {}:{}".format(type(e).__name__, e, filename, line_number))
+        traceback.print_tb(exception_traceback)
         return redirect(url_for("import_action_get", text=text))
 
 
@@ -407,8 +417,13 @@ def wb_post():
             import_action.import_from_workbench_html(text, request.form.get("catapult_target"), request.form.get("action_type"))
         return redirect("/schedule_db", code=302)
     except Exception as e:
-        flash(str(e))
+        #flash(str(e))
         #return redirect(url_for("wb_get", text=text))
+        exception_type, exception_object, exception_traceback = sys.exc_info()
+        filename = exception_traceback.tb_frame.f_code.co_filename
+        line_number = exception_traceback.tb_lineno
+        flash("{}: {} in {}:{}".format(type(e).__name__, e, filename, line_number))
+        traceback.print_tb(exception_traceback)
         return redirect(url_for("wb_get"))
 
 
@@ -495,10 +510,10 @@ def show(domain, type, id):
 
 @app.route("/new_attack", methods=["GET"])
 def new_atts_get():
-    keks_path = os.path.join(common.get_root_folder(), "keks")
+    cookies_path = os.path.join(common.get_root_folder(), "cookies")
     players = []
-    for folder in os.listdir(keks_path):
-        for file in os.listdir(os.path.join(keks_path, folder)):
+    for folder in os.listdir(cookies_path):
+        for file in os.listdir(os.path.join(cookies_path, folder)):
             s_file = file.split("_", 1)
             players.append({
                 "domain": folder,
@@ -697,7 +712,7 @@ def delete_single_action(id):
 
 @app.route("/options", methods=["GET"])
 def options_get():
-    return render_template("options.html", templates=get_templates())
+    return render_template("options.html", templates=get_templates(), user_agent = common.get_useragent())
 
 
 @app.route("/options", methods=["POST"])
@@ -726,6 +741,8 @@ def options_post():
         options["min_time_diff"] = int(request.form.get("min_time_diff"))
     elif request.form["type"] == "evac_template":
         options["evac_template"] = request.form.get("evac_template")
+    elif request.form["type"] == "user-agent-submit":
+        options["user-agent"] = request.form.get("user-agent")
     common.write_options(options)
     app.jinja_env.globals.update(options=options)
     return redirect("/options")

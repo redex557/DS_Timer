@@ -23,7 +23,7 @@ import random
 from dstimer.import_keks import check_and_save_sids
 from tcp_latency import measure_latency
 from dstimer.models import Attacks
-from dstimer import db
+from dstimer import db, import_cookies
 from flask import flash, Markup
 
 
@@ -198,23 +198,24 @@ class SendActionThread(threading.Thread):
         try:
             pending_path = os.path.join(common.get_root_folder(), "pending")
             failed_path = os.path.join(common.get_root_folder(), "failed")
-            keks_path = os.path.join(common.get_root_folder(), "keks", self.action["domain"])
+            #keks_path = os.path.join(common.get_root_folder(), "keks", self.action["domain"])
+            cookie_path = os.path.join(common.get_root_folder(), "cookies", self.action["domain"])
             if self.action["sitter"] == "0":
-                keks_file = os.path.join(
-                    keks_path,
+                cookie_file = os.path.join(
+                    cookie_path,
                     self.action["player_id"] + "_" + common.filename_escape(self.action["player"]))
             else:
-                for filename in os.listdir(keks_path):
+                for filename in os.listdir(cookie_path):
                     if self.action["sitter"] in filename:
-                        keks_file = os.path.join(keks_path, filename)
-            with open(keks_file) as fd:
-                sid = fd.read()
+                        cookie_file = os.path.join(cookie_path, filename)
+            cookiejar = import_cookies.load_cookies(cookie_file)
             domain = self.action["domain"]
             # Adding train units
             self.get_train_units()
 
             with requests.Session() as session:
-                session.cookies.set("sid", sid)
+                #session.cookies.set("sid", sid)
+                session.cookies = cookiejar
                 session.headers.update({"user-agent": common.USER_AGENT})
                 real_departure = dateutil.parser.parse(
                     self.action["departure_time"]) - self.offset - self.ping
@@ -315,17 +316,16 @@ class SendActionThread_DB(threading.Thread):
     
     def run(self):
         try:
-            keks_path = os.path.join(common.get_root_folder(), "keks", self.action["domain"])
-            keks_file = os.path.join(
-                keks_path,
+            cookie_path = os.path.join(common.get_root_folder(), "cookies", self.action["domain"])
+            cookie_file = os.path.join(
+                cookie_path,
                 str(self.action["player_id"]) + "_" + common.filename_escape(self.action["player"]))
-            with open(keks_file) as fd:
-                sid = fd.read()
+            cookiejar = import_cookies.load_cookies(cookie_file)
             domain = self.action["domain"]
             real_departure = self.action["departure_time"] - self.offset - self.ping
 
             with requests.Session() as session:
-                session.cookies.set("sid", sid)
+                session.cookies = cookiejar
                 session.headers.update({"user-agent": common.USER_AGENT})
 
                 while real_departure - datetime.datetime.now() > datetime.timedelta(seconds=5):
@@ -559,7 +559,8 @@ class DaemonThread(threading.Thread):
         check_sid_counter = 0
         while True:
             try:
-                cycle_db()
+                #cycle_db()
+                cycle()
             except Exception as e:
                 logger.warning(e)
             if check_sid_counter == 0:

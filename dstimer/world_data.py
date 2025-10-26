@@ -30,8 +30,9 @@ def get_world_config(domain):
 
 
 def refresh_world_data():
-    keks_path = os.path.join(common.get_root_folder(), "keks")
-    for domain in os.listdir(keks_path):
+    cookie_path = os.path.join(common.get_root_folder(), "cookies")
+    for domain in os.listdir(cookie_path):
+        print(domain)
         get_server_files(domain)
         get_world_config(domain)
 

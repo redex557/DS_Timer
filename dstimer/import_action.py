@@ -15,6 +15,8 @@ from dstimer.models import Attacks, Player, Template
 from flask import flash
 from bs4 import BeautifulSoup
 
+from user_agent.server import add_attacks
+
 
 logger = logging.getLogger("dstimer")
 
@@ -248,14 +250,13 @@ def import_wb_action(text, name, catapult_target="default", action_type = "attac
         if "arrival_time" in action:
             del action["arrival_time"]    # no arrival time in workbench export
         autocomplete(action)
-        #filename = dateutil.parser.parse(
-        #    action["departure_time"]).strftime("%Y-%m-%dT%H-%M-%S-%f") + "_" + random_id(6) + ".txt"
-
-        #directory = os.path.join(common.get_root_folder(), "schedule")
-        #file = os.path.join(directory, filename)
-        #with open(file, "w") as fd:
-        #    json.dump(action, fd, indent=4)
-        add_attack_to_db(action)
+        filename = dateutil.parser.parse(
+            action["departure_time"]).strftime("%Y-%m-%dT%H-%M-%S-%f") + "_" + random_id(6) + ".txt"
+        directory = os.path.join(common.get_root_folder(), "schedule")
+        file = os.path.join(directory, filename)
+        with open(file, "w") as fd:
+            json.dump(action, fd, indent=4)
+        #add_attack_to_db(action)
 
 def import_from_workbench_html(text, catapult_target, action_type = "attack"):
     soup = BeautifulSoup(text, "html.parser")
@@ -385,10 +386,11 @@ def add_attack_to_db(action):
         building = action["building"],
         save_default_attack_building = action["save_default_attack_building"],
         force = False, 
-        #domain = action["domain"], 
+        domain = action["domain"], 
         type = action["type"], 
         status = "scheduled"
     )
+    flash(action["domain"])
 
     a.units = str(action["units"])
 

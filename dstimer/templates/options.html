@@ -14,7 +14,15 @@
 {% endblock %}
 {% block content %}
 <form class="" action="" method="post">
-  <h3>Weltdaten aktualisieren</h3>
+	<h3>User Agent setzen</h3>
+	<div class="form">
+		Feedback, welches der Timer an die Staemme-Server schickt. Wird anscheinend seit August 2021 genutzt um jegliche mit DS-Kekse in Verbindung stehende Aktionen herauszufinden.<br>
+		hier in das Textfeld euren User-Agent-String eintragen! <a href="https://www.google.com/search?q=what's+my+user+agent+string">Was ist mein user-agent (google)</a><br>
+		<input type="text" id="user-agent" name="user-agent"><br>
+		<button type="submit" name="type" value="user-agent-submit" class="btn btn-default">Übernehmen</button>
+		Derzeitiger User-Agent: <code>{{ user_agent }}</code>
+	</div>  
+	<h3>Weltdaten aktualisieren</h3>
   <div class="">
     Der Timer lädt anhand der importierten Kekse die Weltdaten der jeweiligen Server herunter. Sollten auf <a
       href="/new_attack">New Att</a> die Spieler und Dörfer nicht geladen werden, dann bitte folgenden Button drücken.

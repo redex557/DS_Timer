@@ -3,7 +3,7 @@ import requests
 from version_parser import Version
 
 
-__version__ = "v1.0.0-dev0.1"
+__version__ = "v1.0.0-dev-cookies"
 
 
 __key__ = "insert key here lol"
@@ -53,7 +53,7 @@ parser.add_argument("--port", help="Bind the server on this port", default=5000)
 parser.add_argument("--allow-root", help="Allow to start server with root or sudo", action="store_true")
 parser.add_argument("--open-browser", help="Open browser tab with dashboard after startup", action="store_true")
 args = parser.parse_args()
-from dstimer import server, models, send_action, common, world_data
+from dstimer import server, models, send_action, common, world_data, incomings_handler
 common.create_folder_structure()
 
 os.environ['TZ'] = 'Europe/Berlin'
